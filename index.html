@@ -1,0 +1,870 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tech Deck Assembler – Packs + Chase</title>
+<style>
+:root { --bg:#0b0f19; --muted:#9fb1d1; --text:#eaf0ff; --accent:#6aa8ff; }
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(1200px 700px at 20% 0%,#162548 0%,#0b0f19 50%);color:var(--text)}
+header{padding:16px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:14px}
+main{padding:16px}
+.grid{display:grid;grid-template-columns:380px 1fr;gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.parts{display:grid;gap:10px}
+.part{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;cursor:grab}
+.stage{position:relative;min-height:420px;border-radius:16px;border:2px dashed rgba(255,255,255,.18)}
+.deck{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%) rotate(8deg);width:140px;height:340px;border-radius:80px;background:linear-gradient(180deg,#2b5cff,#7c3aed);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.deck.chase-outline{box-shadow:0 20px 50px rgba(0,0,0,.45), 0 0 0 3px rgba(255,215,0,.55), 0 0 22px rgba(255,215,0,.35)}
+.deck.chase-outline::after{content:"";position:absolute;inset:-6px;border-radius:90px;border:1px solid rgba(255,215,0,.35);filter:blur(.4px);animation:goldPulse 1.8s ease-in-out infinite}
+@keyframes goldPulse{0%,100%{opacity:.35}50%{opacity:.9}}
+
+
+.wheel{position:absolute;width:18px;height:18px;border-radius:50%;background:#eee;border:2px solid #111}
+.wheel.glow{animation:wheelGlow 1.2s ease-in-out infinite}
+@keyframes wheelGlow{0%,100%{filter:drop-shadow(0 0 0 rgba(0,0,0,0)); box-shadow:0 0 0 rgba(0,0,0,0)}50%{filter:drop-shadow(0 0 10px rgba(0,255,240,.55)); box-shadow:0 0 18px rgba(0,255,240,.35)}}
+.w1{left:42%;top:32%}.w2{left:55%;top:32%}.w3{left:42%;top:70%}.w4{left:55%;top:70%}
+
+
+.placed{position:absolute;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:6px 8px;font-size:12px;cursor:pointer}
+button{border:none;border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.08);color:var(--text);cursor:pointer;border:1px solid rgba(255,255,255,.14)}
+button.primary{background:rgba(106,168,255,.25)}
+button:disabled{opacity:.55;cursor:not-allowed}
+
+
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.thumb{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:10px}
+.thumb.chase{border-color:rgba(255,215,0,.35);box-shadow:0 0 0 1px rgba(255,215,0,.15) inset}
+.thumb .mini{width:64px;height:158px;border-radius:40px;margin:0 auto 8px;position:relative;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.thumb .mini.chase-outline{outline:2px solid rgba(255,215,0,.65);outline-offset:2px;box-shadow:0 10px 30px rgba(0,0,0,.45), 0 0 18px rgba(255,215,0,.25)}
+.thumb .mini .mw{width:9px;height:9px;border-radius:50%;position:absolute}
+.thumb .mini .mw.glow{animation:wheelGlow 1.2s ease-in-out infinite}
+
+
+.small{font-size:12px;color:var(--muted)}
+.select{width:100%;margin-bottom:10px;background:rgba(255,255,255,.08);color:var(--text);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:8px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%}
+hr{border:none;border-top:1px solid rgba(255,255,255,.10);margin:10px 0}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted)}
+
+
+/* Pack opening overlay */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.70);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:9999}
+.overlay.show{display:flex}
+.packwrap{width:min(420px,92vw);text-align:center}
+.pack{width:240px;height:320px;margin:0 auto 14px;border-radius:20px;
+  background:linear-gradient(180deg, rgba(106,168,255,.35), rgba(124,58,237,.35));
+  border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 18px 60px rgba(0,0,0,.55);
+  position:relative;overflow:hidden;
+}
+.pack::before{content:"TECH DECK";position:absolute;left:50%;top:18px;transform:translateX(-50%);
+  font-weight:900;letter-spacing:1px;font-size:16px;opacity:.95;text-shadow:0 10px 25px rgba(0,0,0,.35)}
+.pack::after{content:"OPEN";position:absolute;left:50%;bottom:16px;transform:translateX(-50%);
+  font-weight:800;letter-spacing:.8px;font-size:12px;opacity:.75}
+.pack .shine{position:absolute;inset:-60px;transform:rotate(18deg);
+  background:linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.22) 45%, rgba(255,255,255,0) 75%);
+  animation:shine 1.2s linear infinite;
+}
+@keyframes shine{0%{transform:translateX(-180px) rotate(18deg)}100%{transform:translateX(260px) rotate(18deg)}}
+.pack.shake{animation:shake .55s ease-in-out}
+@keyframes shake{0%,100%{transform:translateX(0) rotate(0)}20%{transform:translateX(-6px) rotate(-2deg)}40%{transform:translateX(6px) rotate(2deg)}60%{transform:translateX(-4px) rotate(-1deg)}80%{transform:translateX(4px) rotate(1deg)}}
+.burst{position:absolute;inset:-40px;background:radial-gradient(circle at 50% 45%, rgba(255,255,255,.55), rgba(255,255,255,0) 55%);
+  opacity:0;pointer-events:none}
+.burst.pop{animation:pop .55s ease-out}
+@keyframes pop{0%{opacity:0;transform:scale(.75)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.15)}}
+.reveal{display:none}
+.reveal.show{display:block}
+.reveal .line{margin:10px auto 0;display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.reveal h2{margin:0 0 6px;font-size:16px}
+
+
+.tracker{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);font-size:12px}
+.chip.found{border-color:rgba(255,215,0,.35);box-shadow:0 0 0 1px rgba(255,215,0,.15) inset}
+.chip .miniDot{width:10px;height:10px;border-radius:50%}
+
+
+/* Collection overlay */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.70);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:9998}
+.modal.show{display:flex}
+.modalCard{width:min(760px,94vw);max-height:86vh;overflow:auto;background:rgba(18,26,43,.96);border:1px solid rgba(255,255,255,.14);border-radius:18px;box-shadow:0 18px 80px rgba(0,0,0,.65);padding:14px}
+.modalHeader{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tab{padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);cursor:pointer;font-size:13px}
+.tab.active{background:rgba(106,168,255,.22)}
+.collectionGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px}
+.item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05)}
+.item.found{border-color:rgba(34,197,94,.35);box-shadow:0 0 0 1px rgba(34,197,94,.12) inset}
+.preview{width:44px;height:66px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);position:relative;flex:0 0 auto}
+.previewWheel{width:18px;height:18px;border-radius:50%;border:2px solid rgba(0,0,0,.35);position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+.counterRow{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.counterBox{padding:8px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:13px}
+
+
+</style>
+</head>
+<body>
+<header>
+  <h1>Tech Deck Assembler (Packs + Chase)</h1>
+  <div class="row">
+    <div><b id="count">0</b> assembled</div>
+    <button id="collectionBtn">Collection</button>
+    <button id="wipeBtn" title="Shift+Click to wipe EVERYTHING (count + gallery)">Wipe Saved Data</button>
+  </div>
+</header>
+
+
+<main>
+<div class="grid">
+  <section class="card">
+    <h3>Parts</h3>
+    <div class="parts" id="parts"></div>
+    <hr />
+    <h3>Rarity odds</h3>
+    <div class="small">Each assemble rolls a rarity for the <b>board</b> and <b>wheels</b> (separate). If Legendary hits, there is a <b>0.5%</b> chance to upgrade into one of the <b>5 Chase Legendaries</b>.</div>
+    <div class="kv"><span>Common</span><span>65%</span></div>
+    <div class="kv"><span>Rare</span><span>22%</span></div>
+    <div class="kv"><span>Epic</span><span>10%</span></div>
+    <div class="kv"><span>Legendary</span><span>3%</span></div>
+    <div class="kv"><span>Chase Legendary</span><span>0.5% (only after Legendary)</span></div>
+
+
+    <hr />
+    <h3>Chase Tracker</h3>
+    <div class="small">Collect all 5 chase variants (board OR wheels counts as found).</div>
+    <div class="tracker" id="chaseTracker"></div>
+    <div class="small" id="chaseProgress" style="margin-top:8px"></div>
+  </section>
+
+
+  <section class="card">
+    <h3>Current Build</h3>
+    <label class="small">Deck graphic</label>
+    <select class="select" id="deckSelect"></select>
+    <label class="small">Wheel type</label>
+    <select class="select" id="wheelSelect"></select>
+
+
+    <div class="row" style="margin:6px 0 10px">
+      <span class="badge" id="previewBoardRarity"><span class="dot"></span><span>Board: (rolls on assemble)</span></span>
+      <span class="badge" id="previewWheelRarity"><span class="dot"></span><span>Wheels: (rolls on assemble)</span></span>
+    </div>
+
+
+    <div class="stage" id="stage">
+      <div class="deck" id="deck">
+        <div class="wheel w1"></div><div class="wheel w2"></div>
+        <div class="wheel w3"></div><div class="wheel w4"></div>
+      </div>
+    </div>
+
+
+    <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+      <button class="primary" id="assembleBtn" disabled>Open Pack (Assemble)</button>
+      <button id="resetBtn">Reset Build</button>
+    </div>
+  </section>
+</div>
+
+
+<!-- Collection modal -->
+<div class="modal" id="collectionModal" aria-hidden="true">
+  <div class="modalCard">
+    <div class="modalHeader">
+      <div>
+        <h2 style="margin:0;font-size:18px">Collection</h2>
+        <div class="small" id="collectionSummary"></div>
+      </div>
+      <button id="closeCollection">Close</button>
+    </div>
+
+
+    <div class="counterRow">
+      <div class="counterBox"><b id="deckCount">0</b> / <b id="deckTotal">0</b> decks collected</div>
+      <div class="counterBox"><b id="wheelCount">0</b> / <b id="wheelTotal">0</b> wheels collected</div>
+      <div class="counterBox"><b id="overallCount">0</b> / <b id="overallTotal">0</b> total collected</div>
+    </div>
+
+
+    <div class="counterRow">
+      <div class="counterBox" style="flex:1;min-width:240px">
+        <div class="small">Deck completion</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);overflow:hidden">
+            <div id="deckBar" style="height:100%;width:0%;background:rgba(34,197,94,.55)"></div>
+          </div>
+          <div class="small" style="min-width:52px;text-align:right" id="deckPct">0%</div>
+        </div>
+      </div>
+      <div class="counterBox" style="flex:1;min-width:240px">
+        <div class="small">Wheel completion</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);overflow:hidden">
+            <div id="wheelBar" style="height:100%;width:0%;background:rgba(34,197,94,.55)"></div>
+          </div>
+          <div class="small" style="min-width:52px;text-align:right" id="wheelPct">0%</div>
+        </div>
+      </div>
+      <div class="counterBox" style="flex:1;min-width:240px">
+        <div class="small">Overall completion</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="flex:1;height:10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.10);overflow:hidden">
+            <div id="overallBar" style="height:100%;width:0%;background:rgba(34,197,94,.55)"></div>
+          </div>
+          <div class="small" style="min-width:52px;text-align:right" id="overallPct">0%</div>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="tabs">
+      <button class="tab active" id="tabDecks">Decks</button>
+      <button class="tab" id="tabWheels">Wheels</button>
+    </div>
+
+
+    <div id="pageDecks">
+      <div class="small" style="margin-top:10px">Deck Book</div>
+      <div class="collectionGrid" id="decksGrid"></div>
+    </div>
+    <div id="pageWheels" style="display:none">
+      <div class="small" style="margin-top:10px">Wheel Book</div>
+      <div class="collectionGrid" id="wheelsGrid"></div>
+    </div>
+  </div>
+</div>
+
+
+<section class="card" style="margin-top:14px">
+  <div class="row" style="justify-content:space-between">
+    <h3 style="margin:0">Gallery</h3>
+    <div class="small" id="stats"></div>
+  </div>
+  <div class="gallery" id="gallery"></div>
+  <p class="small">Click a saved board to delete it.</p>
+</section>
+</main>
+
+
+<!-- Sound effects -->
+<audio id="newSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=" type="audio/wav">
+</audio>
+<audio id="doubleNewSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRlgAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0Yf//AAD//wAA//8AAP//AAD//wAA" type="audio/wav">
+</audio>
+<audio id="completeSound" preload="auto">
+  <source src="data:audio/wav;base64,UklGRoAAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0Yf////////////////////////8=" type="audio/wav">
+</audio>
+
+
+<!-- Pack opening overlay -->
+<div class="overlay" id="overlay" aria-hidden="true">
+  <div class="packwrap">
+    <div class="pack" id="pack">
+      <div class="shine"></div>
+      <div class="burst" id="burst"></div>
+    </div>
+    <div class="small" id="packText">Opening pack…</div>
+    <div class="reveal" id="reveal">
+      <h2 id="revealTitle">You pulled:</h2>
+      <div class="line" id="revealBadges"></div>
+      <div style="margin-top:12px">
+        <button class="primary" id="closeOverlay">Continue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+const STORAGE_KEY = 'techdeck_rarity_v2_packs';
+
+
+const DECKS = [
+  {id:'classic', name:'Classic Blue → Purple', bg:'linear-gradient(180deg,#2b5cff,#7c3aed)'},
+  {id:'wood', name:'Wood Grain', bg:'linear-gradient(180deg,#9c6b30,#5c3a12)'},
+  {id:'black', name:'Blackout', bg:'linear-gradient(180deg,#111,#444)'},
+  {id:'neon', name:'Neon Green', bg:'linear-gradient(180deg,#00ff9c,#007a4d)'}
+];
+
+
+const WHEELS = [
+  {id:'white', name:'White Street', color:'#eee', border:'#111'},
+  {id:'black', name:'Black Street', color:'#222', border:'#666'},
+  {id:'red',   name:'Red Pro',     color:'#ff4d4d', border:'#660000'},
+  {id:'neon',  name:'Neon Glow',   color:'#00ffea', border:'#00665e'}
+];
+
+
+const PARTS = [
+  {id:'deck',name:'Deck',req:true},
+  {id:'trucks',name:'Trucks',req:true},
+  {id:'wheels',name:'Wheels',req:true},
+  {id:'grip',name:'Grip Tape',req:false},
+  {id:'hardware',name:'Hardware',req:false}
+];
+
+
+// base rarities
+const RARITIES = [
+  {id:'common',     name:'Common',     w:65, dot:'#9fb1d1'},
+  {id:'rare',       name:'Rare',       w:22, dot:'#6aa8ff'},
+  {id:'epic',       name:'Epic',       w:10, dot:'#d6bcfa'},
+  {id:'legendary',  name:'Legendary',  w: 3, dot:'#fbd38d'}
+];
+
+
+// 5 chase legendary variants
+const CHASE_LEGENDARIES = [
+  {id:'chase-gold',  name:'Chase Gold',  dot:'#ffd700'},
+  {id:'chase-ghost', name:'Chase Ghost', dot:'#e5e7eb'},
+  {id:'chase-neon',  name:'Chase Neon',  dot:'#00fff0'},
+  {id:'chase-blood', name:'Chase Blood', dot:'#ff3b3b'},
+  {id:'chase-void',  name:'Chase Void',  dot:'#8b5cf6'}
+];
+
+
+function rollRarity(){
+  const total = RARITIES.reduce((a,r)=>a+r.w,0);
+  let n = Math.random() * total;
+  for(const r of RARITIES){
+    n -= r.w;
+    if(n <= 0) return r;
+  }
+  return RARITIES[0];
+}
+
+
+// if legendary rolls, 0.5% chance to upgrade into a random chase
+function rollLegendaryWithChase(){
+  const base = rollRarity();
+  if(base.id !== 'legendary') return { type:'base', rarity: base };
+
+
+  if(Math.random() < 0.005){
+    const chase = CHASE_LEGENDARIES[Math.floor(Math.random()*CHASE_LEGENDARIES.length)];
+    return { type:'chase', rarity: chase };
+  }
+
+
+  return { type:'base', rarity: base };
+}
+
+
+const $=s=>document.querySelector(s);
+
+
+let state={
+  assembledCount:0,
+  current:[],
+  currentDeck:'classic',
+  currentWheels:'white',
+  gallery:[],
+  chaseFound: [] // array of chase IDs found (board OR wheels)
+};
+
+
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}
+function load(){
+  const d=localStorage.getItem(STORAGE_KEY);
+  if(!d) return;
+  try{
+    const parsed = JSON.parse(d);
+    state = { ...state, ...parsed };
+    if(!Array.isArray(state.chaseFound)) state.chaseFound = [];
+  }catch{}
+}
+
+
+function setBadge(el, label, rarity){
+  const dot = el.querySelector('.dot');
+  const text = el.querySelector('span:last-child');
+  dot.style.background = rarity?.dot || 'rgba(255,255,255,.35)';
+  text.textContent = `${label}: ${rarity ? rarity.name : '(rolls on assemble)'}`;
+}
+
+
+function renderSelects(){
+  const ds=$('#deckSelect'); ds.innerHTML='';
+  DECKS.forEach(d=>{const o=document.createElement('option');o.value=d.id;o.textContent=d.name;if(d.id===state.currentDeck)o.selected=true;ds.appendChild(o);});
+  const ws=$('#wheelSelect'); ws.innerHTML='';
+  WHEELS.forEach(w=>{const o=document.createElement('option');o.value=w.id;o.textContent=w.name;if(w.id===state.currentWheels)o.selected=true;ws.appendChild(o);});
+}
+
+
+function applyVisuals(){
+  const d=DECKS.find(x=>x.id===state.currentDeck);
+  $('#deck').style.background=d.bg;
+
+
+  const w=WHEELS.find(x=>x.id===state.currentWheels);
+  document.querySelectorAll('.wheel').forEach(el=>{
+    el.style.background=w.color;
+    el.style.borderColor=w.border;
+    el.classList.remove('glow');
+  });
+
+
+  $('#deck').classList.remove('chase-outline');
+
+
+  // preview badges reset
+  setBadge($('#previewBoardRarity'), 'Board', null);
+  setBadge($('#previewWheelRarity'), 'Wheels', null);
+}
+
+
+function renderParts(){
+  const p=$('#parts');p.innerHTML='';
+  PARTS.forEach(x=>{
+    const d=document.createElement('div');
+    d.className='part'; d.draggable=true;
+    d.textContent=x.name+(x.req?' (required)':'');
+    d.ondragstart=e=>e.dataTransfer.setData('text/plain',x.id);
+    p.appendChild(d);
+  });
+}
+
+
+function renderStage(){
+  document.querySelectorAll('.placed').forEach(e=>e.remove());
+  const s=$('#stage');
+  state.current.forEach((id,i)=>{
+    const d=document.createElement('div');
+    d.className='placed';
+    d.style.top=(20+i*10)+'%';
+    d.textContent=PARTS.find(p=>p.id===id).name;
+    d.onclick=()=>{state.current.splice(i,1);update();};
+    s.appendChild(d);
+  });
+  const ok=PARTS.filter(p=>p.req).every(p=>state.current.includes(p.id));
+  $('#assembleBtn').disabled=!ok;
+}
+
+
+function rarityById(id){
+  return RARITIES.find(r=>r.id===id) || CHASE_LEGENDARIES.find(c=>c.id===id) || RARITIES[0];
+}
+
+
+function rarityBadgeHTML(label, rarityId){
+  const r = rarityById(rarityId);
+  return `<span class="badge"><span class="dot" style="background:${r.dot}"></span><span>${label}: ${r.name}</span></span>`;
+}
+
+
+function renderTracker(){
+  const wrap = $('#chaseTracker');
+  wrap.innerHTML='';
+  const found = new Set(state.chaseFound);
+  CHASE_LEGENDARIES.forEach(c=>{
+    const chip = document.createElement('span');
+    chip.className = 'chip' + (found.has(c.id) ? ' found' : '');
+    chip.innerHTML = `<span class="miniDot" style="background:${c.dot}"></span><span>${c.name}</span>`;
+    wrap.appendChild(chip);
+  });
+  const got = found.size;
+  $('#chaseProgress').textContent = `Chases found: ${got} / ${CHASE_LEGENDARIES.length}`;
+}
+
+
+function renderGallery(){
+  const g=$('#gallery');g.innerHTML='';
+
+
+  // stats (now includes chase)
+  const byR = {common:0,rare:0,epic:0,legendary:0,chase:0};
+  const byWR = {common:0,rare:0,epic:0,legendary:0,chase:0};
+
+
+  state.gallery.forEach(b=>{
+    const boardIsChase = String(b.boardRarity||'').startsWith('chase-');
+    const wheelIsChase = String(b.wheelRarity||'').startsWith('chase-');
+    if(boardIsChase) byR.chase++; else byR[b.boardRarity] = (byR[b.boardRarity]||0)+1;
+    if(wheelIsChase) byWR.chase++; else byWR[b.wheelRarity] = (byWR[b.wheelRarity]||0)+1;
+  });
+
+
+  $('#stats').textContent = state.gallery.length
+    ? `Boards — C:${byR.common||0} R:${byR.rare||0} E:${byR.epic||0} L:${byR.legendary||0} Chase:${byR.chase||0} | Wheels — C:${byWR.common||0} R:${byWR.rare||0} E:${byWR.epic||0} L:${byWR.legendary||0} Chase:${byWR.chase||0}`
+    : 'No saved boards yet.';
+
+
+  // track seen deck graphics + wheel types (for NEW label)
+  const seenDecks = new Set();
+  const seenWheels = new Set();
+  let playedNewSound = false;
+  let foundNewDeck = false;
+  let foundNewWheel = false;
+
+
+  state.gallery.forEach((b,i)=>{
+    const t=document.createElement('div');
+    const boardIsChase = String(b.boardRarity||'').startsWith('chase-');
+    t.className='thumb' + (boardIsChase ? ' chase' : '');
+
+
+    const deck=DECKS.find(d=>d.id===b.deck);
+    const wheel=WHEELS.find(w=>w.id===b.wheels);
+
+
+    const isNewDeck = !seenDecks.has(b.deck);
+    const isNewWheel = !seenWheels.has(b.wheels);
+
+
+    if(isNewDeck) foundNewDeck = true;
+    if(isNewWheel) foundNewWheel = true;
+
+
+    // mark as seen AFTER checking
+    seenDecks.add(b.deck);
+    seenWheels.add(b.wheels);
+
+
+    const miniChaseClass = boardIsChase ? 'chase-outline' : '';
+    const wheelIsChase = String(b.wheelRarity||'').startsWith('chase-');
+    const mwGlow = wheelIsChase ? 'glow' : '';
+
+
+    t.innerHTML=`
+      <div class="mini ${miniChaseClass}" style="background:${deck.bg}">
+        <div class="mw ${mwGlow}" style="left:18%;top:20%;background:${wheel.color}"></div>
+        <div class="mw ${mwGlow}" style="left:60%;top:20%;background:${wheel.color}"></div>
+        <div class="mw ${mwGlow}" style="left:18%;top:70%;background:${wheel.color}"></div>
+        <div class="mw ${mwGlow}" style="left:60%;top:70%;background:${wheel.color}"></div>
+      </div>
+      <div class="small" style="text-align:center">
+        <b>Board #${i+1}</b><br>
+        ${isNewDeck ? '<span class="badge"><span class="dot" style="background:#22c55e"></span><span>NEW Deck</span></span>' : ''}
+        ${isNewWheel ? '<span class="badge"><span class="dot" style="background:#22c55e"></span><span>NEW Wheels</span></span>' : ''}
+        ${rarityBadgeHTML('Board', b.boardRarity)}
+        ${rarityBadgeHTML('Wheels', b.wheelRarity)}
+        <div class="small" style="margin-top:6px">${(b.parts||[]).join(', ')}</div>
+      </div>
+    `;
+
+
+    t.title = 'Click to delete this saved board';
+    t.onclick = () => {
+      if(!confirm('Delete this saved board?')) return;
+      state.gallery.splice(i,1);
+      update();
+    };
+
+
+    g.appendChild(t);
+  });
+}
+
+
+function getCollectedSets(){
+  const decks = new Set();
+  const wheels = new Set();
+  state.gallery.forEach(b=>{
+    if(b.deck) decks.add(b.deck);
+    if(b.wheels) wheels.add(b.wheels);
+  });
+  return { decks, wheels };
+}
+
+
+function renderCollection(){
+  const { decks, wheels } = getCollectedSets();
+
+
+  const deckTotal = DECKS.length;
+  const wheelTotal = WHEELS.length;
+  const overallTotal = deckTotal + wheelTotal;
+  const overallCount = decks.size + wheels.size;
+
+
+  $('#deckTotal').textContent = deckTotal;
+  $('#wheelTotal').textContent = wheelTotal;
+  $('#overallTotal').textContent = overallTotal;
+
+
+  $('#deckCount').textContent = decks.size;
+  $('#wheelCount').textContent = wheels.size;
+  $('#overallCount').textContent = overallCount;
+
+
+  const deckPct = deckTotal ? Math.round((decks.size/deckTotal)*100) : 0;
+  const wheelPct = wheelTotal ? Math.round((wheels.size/wheelTotal)*100) : 0;
+  const overallPct = overallTotal ? Math.round((overallCount/overallTotal)*100) : 0;
+
+
+  $('#deckPct').textContent = deckPct + '%';
+  $('#wheelPct').textContent = wheelPct + '%';
+  $('#overallPct').textContent = overallPct + '%';
+
+
+  $('#deckBar').style.width = deckPct + '%';
+  $('#wheelBar').style.width = wheelPct + '%';
+  $('#overallBar').style.width = overallPct + '%';
+
+
+  $('#collectionSummary').textContent = `Decks: ${decks.size}/${deckTotal} • Wheels: ${wheels.size}/${wheelTotal} • Overall: ${overallCount}/${overallTotal}`;
+
+
+  // Decks page (book-style list)
+  const dg = $('#decksGrid'); dg.innerHTML='';
+  DECKS.forEach(d=>{
+    const item = document.createElement('div');
+    const found = decks.has(d.id);
+    item.className = 'item' + (found ? ' found' : '');
+    item.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="preview" style="background:${found ? d.bg : 'rgba(255,255,255,.06)'}"></div>
+        <div>
+          <div style="font-weight:800">${found ? d.name : '???'}</div>
+          <div class="small">${found ? 'Collected' : 'Missing'}</div>
+        </div>
+      </div>
+      ${found ? '<span class="badge"><span class="dot" style="background:#22c55e"></span><span>Owned</span></span>' : '<span class="badge"><span class="dot" style="background:rgba(255,255,255,.25)"></span><span>—</span></span>'}
+    `;
+    dg.appendChild(item);
+  });
+
+
+  // Wheels page (book-style list)
+  const wg = $('#wheelsGrid'); wg.innerHTML='';
+  WHEELS.forEach(w=>{
+    const item = document.createElement('div');
+    const found = wheels.has(w.id);
+    item.className = 'item' + (found ? ' found' : '');
+    item.innerHTML = `
+      <div style="display:flex;gap:10px;align-items:center">
+        <div class="preview"><div class="previewWheel" style="background:${found ? w.color : 'rgba(255,255,255,.18)'};border-color:${found ? w.border : 'rgba(255,255,255,.18)'}"></div></div>
+        <div>
+          <div style="font-weight:800">${found ? w.name : '???'}</div>
+          <div class="small">${found ? 'Collected' : 'Missing'}</div>
+        </div>
+      </div>
+      ${found ? '<span class="badge"><span class="dot" style="background:#22c55e"></span><span>Owned</span></span>' : '<span class="badge"><span class="dot" style="background:rgba(255,255,255,.25)"></span><span>—</span></span>'}
+    `;
+    wg.appendChild(item);
+  });
+}
+
+
+function update(){
+  save();
+  applyVisuals();
+  renderStage();
+  renderGallery();
+  renderTracker();
+  renderCollection();
+  $('#count').textContent=state.assembledCount;
+}
+  save();
+  applyVisuals();
+  renderStage();
+  renderGallery();
+  renderTracker();
+  $('#count').textContent=state.assembledCount;
+}
+
+
+// Pack opening UI helpers
+function openOverlay(){
+  $('#overlay').classList.add('show');
+  $('#overlay').setAttribute('aria-hidden','false');
+  $('#reveal').classList.remove('show');
+  $('#packText').textContent='Opening pack…';
+  $('#pack').classList.remove('shake');
+}
+function revealOverlay(boardRoll, wheelRoll){
+  const badges = $('#revealBadges');
+  badges.innerHTML = '';
+
+
+  const b = rarityById(boardRoll.rarity.id);
+  const w = rarityById(wheelRoll.rarity.id);
+
+
+  const bEl = document.createElement('span');
+  bEl.className = 'badge';
+  bEl.innerHTML = `<span class="dot" style="background:${b.dot}"></span><span>Board: ${b.name}</span>`;
+
+
+  const wEl = document.createElement('span');
+  wEl.className = 'badge';
+  wEl.innerHTML = `<span class="dot" style="background:${w.dot}"></span><span>Wheels: ${w.name}</span>`;
+
+
+  badges.appendChild(bEl);
+  badges.appendChild(wEl);
+
+
+  $('#packText').textContent = 'Pulled!';
+  $('#reveal').classList.add('show');
+}
+function closeOverlay(){
+  $('#overlay').classList.remove('show');
+  $('#overlay').setAttribute('aria-hidden','true');
+}
+
+
+// events
+
+
+// Collection modal controls
+function openCollection(){
+  $('#collectionModal').classList.add('show');
+  $('#collectionModal').setAttribute('aria-hidden','false');
+  renderCollection();
+}
+function closeCollection(){
+  $('#collectionModal').classList.remove('show');
+  $('#collectionModal').setAttribute('aria-hidden','true');
+}
+function showDecksPage(){
+  $('#tabDecks').classList.add('active');
+  $('#tabWheels').classList.remove('active');
+  $('#pageDecks').style.display='block';
+  $('#pageWheels').style.display='none';
+}
+function showWheelsPage(){
+  $('#tabWheels').classList.add('active');
+  $('#tabDecks').classList.remove('active');
+  $('#pageDecks').style.display='none';
+  $('#pageWheels').style.display='block';
+}
+
+
+$('#collectionBtn').onclick=()=>openCollection();
+$('#closeCollection').onclick=()=>closeCollection();
+$('#collectionModal').addEventListener('click',(e)=>{ if(e.target.id==='collectionModal') closeCollection(); });
+$('#tabDecks').onclick=()=>showDecksPage();
+$('#tabWheels').onclick=()=>showWheelsPage();
+
+
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape'){ closeCollection(); closeOverlay(); }});
+
+
+$('#deckSelect').onchange=e=>{state.currentDeck=e.target.value;update();};
+$('#wheelSelect').onchange=e=>{state.currentWheels=e.target.value;update();};
+$('#stage').ondragover=e=>e.preventDefault();
+$('#stage').ondrop=e=>{e.preventDefault();const id=e.dataTransfer.getData('text/plain');if(id&&!state.current.includes(id)){state.current.push(id);update();}};
+
+
+$('#assembleBtn').onclick=()=>{
+  // collection sets BEFORE opening (for NEW sounds + completion)
+  const before = getCollectedSets();
+  const beforeDeckCount = before.decks.size;
+  const beforeWheelCount = before.wheels.size;
+  const willBeNewDeck = !before.decks.has(state.currentDeck);
+  const willBeNewWheel = !before.wheels.has(state.currentWheels);
+
+
+  // roll BOTH using chase-capable roll
+  const boardRoll = rollLegendaryWithChase();
+  const wheelRoll = rollLegendaryWithChase();
+
+
+  // start pack animation
+  openOverlay();
+  const pack = $('#pack');
+  const burst = $('#burst');
+  pack.classList.add('shake');
+  burst.classList.remove('pop');
+
+
+  // pop + reveal
+  setTimeout(()=>{ burst.classList.add('pop'); }, 420);
+  setTimeout(()=>{ revealOverlay(boardRoll, wheelRoll); }, 700);
+
+
+  // apply chase visuals to the on-stage deck after reveal
+  setTimeout(()=>{
+    $('#deck').classList.toggle('chase-outline', boardRoll.type === 'chase');
+    document.querySelectorAll('.wheel').forEach(el=>{
+      el.classList.toggle('glow', wheelRoll.type === 'chase');
+    });
+    setBadge($('#previewBoardRarity'), 'Board', boardRoll.rarity);
+    setBadge($('#previewWheelRarity'), 'Wheels', wheelRoll.rarity);
+  }, 760);
+
+
+  // save AFTER reveal (so it feels like pack opening “creates” the item)
+  setTimeout(()=>{
+    state.gallery.push({
+      deck: state.currentDeck,
+      wheels: state.currentWheels,
+      parts: [...state.current],
+      boardRarity: boardRoll.rarity.id,
+      wheelRarity: wheelRoll.rarity.id,
+      createdAt: Date.now()
+    });
+
+
+    // chase tracker: if chase, mark found
+    if(boardRoll.type === 'chase' && !state.chaseFound.includes(boardRoll.rarity.id)) state.chaseFound.push(boardRoll.rarity.id);
+    if(wheelRoll.type === 'chase' && !state.chaseFound.includes(wheelRoll.rarity.id)) state.chaseFound.push(wheelRoll.rarity.id);
+
+
+    state.assembledCount++;
+    state.current=[];
+    update();
+
+
+    // NEW sound logic (not tied to rarity)
+    if(willBeNewDeck && willBeNewWheel){
+      const s = document.getElementById('doubleNewSound');
+      if(s){ s.currentTime = 0; s.play().catch(()=>{}); }
+    } else if(willBeNewDeck || willBeNewWheel){
+      const s = document.getElementById('newSound');
+      if(s){ s.currentTime = 0; s.play().catch(()=>{}); }
+    }
+
+
+    // completion sound (plays when you first complete decks or wheels)
+    const after = getCollectedSets();
+    const decksCompletedNow = (beforeDeckCount < DECKS.length) && (after.decks.size === DECKS.length);
+    const wheelsCompletedNow = (beforeWheelCount < WHEELS.length) && (after.wheels.size === WHEELS.length);
+    if(decksCompletedNow || wheelsCompletedNow){
+      const s = document.getElementById('completeSound');
+      if(s){ s.currentTime = 0; s.play().catch(()=>{}); }
+    }
+
+
+    // reset stage visuals after a moment (keeps the “wow” flash)
+    setTimeout(()=>applyVisuals(), 1400);
+  }, 820);
+};
+
+
+$('#closeOverlay').onclick=()=>closeOverlay();
+$('#overlay').addEventListener('click', (e)=>{ if(e.target.id==='overlay') closeOverlay(); });
+
+
+$('#resetBtn').onclick=()=>{state.current=[];update();};
+
+
+$('#wipeBtn').onclick=(e)=>{
+  if(!e.shiftKey){
+    alert('Hold SHIFT and click to wipe EVERYTHING (count + gallery).');
+    return;
+  }
+  if(!confirm('Wipe ALL saved data? This removes your gallery + count + chase tracker.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state={assembledCount:0,current:[],currentDeck:'classic',currentWheels:'white',gallery:[],chaseFound:[]};
+  renderSelects();
+  update();
+};
+
+
+// boot
+load();
+renderSelects();
+renderParts();
+update();
+</script>
+</body>
+</html>
